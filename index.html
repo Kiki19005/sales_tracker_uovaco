@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>業績規劃追蹤</title>
+<style>
+  :root {
+    --green: #1D9E75;
+    --green-light: #E1F5EE;
+    --green-dark: #0F6E56;
+    --blue: #378ADD;
+    --blue-light: #E6F1FB;
+    --amber: #BA7517;
+    --red: #E24B4A;
+    --red-light: #FCEBEB;
+    --bg: #F5F4F0;
+    --card: #FFFFFF;
+    --text: #1a1a18;
+    --muted: #6b6b67;
+    --border: rgba(0,0,0,0.09);
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system,'PingFang TC','Noto Sans TC',sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 110px; }
+
+  .header { background: var(--green); padding: 48px 20px 0; position: sticky; top: 0; z-index: 20; }
+  .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .header-top h1 { font-size: 19px; font-weight: 600; color: white; }
+
+  .month-row { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 14px; scrollbar-width: none; }
+  .month-row::-webkit-scrollbar { display: none; }
+  .month-chip { flex-shrink: 0; padding: 6px 16px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.35); background: transparent; color: rgba(255,255,255,0.75); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .month-chip.active { background: white; color: var(--green-dark); border-color: white; font-weight: 700; }
+  .add-month-btn { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; border: 1.5px dashed rgba(255,255,255,0.5); background: transparent; color: rgba(255,255,255,0.75); font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  .progress-section { background: var(--green); padding: 0 20px 22px; }
+  .progress-numbers { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; }
+  .sv-current { font-size: 38px; font-weight: 700; color: white; line-height: 1; }
+  .sv-label { font-size: 12px; color: rgba(255,255,255,0.65); margin-bottom: 4px; }
+  .goal-block { text-align: right; }
+  .goal-num { font-size: 18px; font-weight: 600; color: white; }
+  .pb-track { background: rgba(255,255,255,0.25); border-radius: 999px; height: 7px; overflow: hidden; }
+  .pb-fill { height: 100%; border-radius: 999px; background: white; transition: width 0.5s cubic-bezier(.4,0,.2,1); min-width: 2px; }
+  .pb-pct { text-align: right; font-size: 12px; color: rgba(255,255,255,0.75); margin-top: 5px; }
+
+  .metrics-strip { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; padding: 16px 16px 0; }
+  .metric-card { background: var(--card); border-radius: var(--radius-sm); padding: 12px 10px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .metric-card .m-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .metric-card .m-value { font-size: 17px; font-weight: 600; }
+
+  .section { padding: 18px 16px 0; }
+  .section-title { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+
+  .form-card { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .form-row.full { grid-template-columns: 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .form-group input, .form-group select {
+    border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+    padding: 10px 12px; font-size: 15px; color: var(--text);
+    background: var(--bg); outline: none; transition: border-color .15s;
+    -webkit-appearance: none; width: 100%;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--green); background: white; }
+  .readonly-field {
+    border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+    padding: 10px 12px; font-size: 15px; color: var(--muted);
+    background: #EDEDEA; min-height: 42px;
+  }
+  .add-btn { width: 100%; padding: 13px; background: var(--green); color: white; border: none; border-radius: var(--radius-sm); font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 4px; }
+  .add-btn:active { opacity: .8; }
+
+  /* product search */
+  .search-wrap { position: relative; }
+  .search-input { width: 100%; }
+  .dropdown {
+    position: absolute; top: 100%; left: 0; right: 0; background: white;
+    border: 1.5px solid var(--green); border-radius: var(--radius-sm);
+    max-height: 220px; overflow-y: auto; z-index: 50;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12); margin-top: 2px;
+  }
+  .dropdown-item { padding: 11px 14px; cursor: pointer; border-bottom: 0.5px solid var(--border); }
+  .dropdown-item:last-child { border-bottom: none; }
+  .dropdown-item:active { background: var(--green-light); }
+  .dropdown-item .di-name { font-size: 14px; font-weight: 600; }
+  .dropdown-item .di-info { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .dropdown.hidden { display: none; }
+
+  .tabs { display: flex; background: var(--card); border-radius: var(--radius-sm); padding: 3px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+  .tab-btn { flex: 1; padding: 9px; border: none; background: none; border-radius: calc(var(--radius-sm) - 2px); font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; }
+  .tab-btn.active { background: var(--green); color: white; font-weight: 600; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .records-list { display: flex; flex-direction: column; gap: 10px; }
+  .record-card { background: var(--card); border-radius: var(--radius); padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 12px; animation: slideIn .22s ease; }
+  @keyframes slideIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  .record-avatar { width:40px; height:40px; border-radius:50%; background:var(--green-light); color:var(--green-dark); font-size:15px; font-weight:600; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .record-info { flex:1; min-width:0; }
+  .record-name { font-size:15px; font-weight:600; }
+  .record-product { font-size:13px; color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .record-date { font-size:11px; color:var(--muted); margin-top:3px; }
+  .record-right { text-align:right; flex-shrink:0; }
+  .record-sv { font-size:13px; font-weight:700; color:var(--blue); background:var(--blue-light); padding:3px 9px; border-radius:999px; margin-bottom:4px; display:inline-block; }
+  .record-price { font-size:13px; color:var(--muted); }
+  .del-btn { background:none; border:none; cursor:pointer; color:var(--muted); padding:6px; border-radius:50%; font-size:16px; flex-shrink:0; }
+  .del-btn:active { background:var(--red-light); color:var(--red); }
+
+  .member-summary { display: flex; flex-direction: column; gap: 8px; }
+  .member-row { background:var(--card); border-radius:var(--radius-sm); padding:12px 14px; display:flex; align-items:center; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.05); }
+  .member-row .av { width:32px; height:32px; border-radius:50%; background:var(--green-light); color:var(--green-dark); font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .member-row .mn { font-size:14px; font-weight:600; flex:1; }
+  .member-row .mc { font-size:12px; color:var(--muted); }
+  .member-row .msv { font-size:14px; font-weight:700; color:var(--blue); }
+
+  .history-list { display: flex; flex-direction: column; gap: 10px; }
+  .history-card { background:var(--card); border-radius:var(--radius); padding:16px; box-shadow:0 1px 4px rgba(0,0,0,0.06); }
+  .history-card .h-month { font-size:15px; font-weight:700; margin-bottom:10px; }
+  .history-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:0.5px solid var(--border); }
+  .history-row:last-child { border-bottom:none; }
+  .history-row .h-label { font-size:13px; color:var(--muted); }
+  .history-row .h-val { font-size:13px; font-weight:600; }
+  .goal-badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; margin-left:6px; }
+  .goal-badge.ok { background:var(--green-light); color:var(--green-dark); }
+  .goal-badge.ng { background:var(--red-light); color:var(--red); }
+
+  .empty-state { text-align:center; padding:36px 20px; color:var(--muted); font-size:14px; }
+  .empty-icon { font-size:36px; margin-bottom:10px; opacity:.4; }
+
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:100; align-items:flex-end; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--card); border-radius:24px 24px 0 0; padding:24px 20px 40px; width:100%; }
+  .modal h2 { font-size:17px; font-weight:600; margin-bottom:16px; }
+  .modal .form-group { margin-bottom:12px; }
+  .modal-btns { display:flex; gap:10px; margin-top:16px; }
+  .modal-btns button { flex:1; padding:13px; border-radius:var(--radius-sm); font-size:15px; font-weight:600; cursor:pointer; border:none; }
+  .btn-cancel { background:var(--bg); color:var(--muted); }
+  .btn-confirm { background:var(--green); color:white; }
+  .goal-input { border:1.5px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; font-size:15px; color:var(--text); background:var(--bg); outline:none; width:100%; -webkit-appearance:none; }
+  .goal-input:focus { border-color:var(--green); background:white; }
+
+  .qty-row { display:flex; align-items:center; gap:10px; }
+  .qty-btn { width:36px; height:36px; border-radius:50%; border:1.5px solid var(--border); background:var(--bg); font-size:20px; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--text); }
+  .qty-btn:active { background:var(--green-light); }
+  .qty-display { font-size:18px; font-weight:600; min-width:28px; text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top"><h1>UVACO 業績規劃</h1></div>
+  <div class="month-row" id="month-row"></div>
+</div>
+
+<div class="progress-section">
+  <div class="progress-numbers">
+    <div><div class="sv-label">已累積 SV</div><div class="sv-current" id="sv-current">0</div></div>
+    <div class="goal-block"><div class="sv-label" style="text-align:right">月目標</div><div class="goal-num" id="goal-display">3,200</div></div>
+  </div>
+  <div class="pb-track"><div class="pb-fill" id="pb-fill" style="width:0%"></div></div>
+  <div class="pb-pct" id="pb-pct">0% 達成</div>
+</div>
+
+<div class="metrics-strip">
+  <div class="metric-card"><div class="m-label">距目標</div><div class="m-value" id="m-gap" style="color:var(--amber)">—</div></div>
+  <div class="metric-card"><div class="m-label">總金額</div><div class="m-value" id="m-amt">$0</div></div>
+  <div class="metric-card"><div class="m-label">筆數</div><div class="m-value" id="m-cnt">0</div></div>
+</div>
+
+<div class="section">
+  <div class="section-title">新增記錄</div>
+  <div class="form-card">
+    <div class="form-row">
+      <div class="form-group">
+        <label>成員姓名</label>
+        <input type="text" id="f-name" placeholder="王小明" />
+      </div>
+      <div class="form-group">
+        <label>日期</label>
+        <input type="date" id="f-date" />
+      </div>
+    </div>
+    <div class="form-row full">
+      <div class="form-group">
+        <label>搜尋商品</label>
+        <div class="search-wrap">
+          <input type="text" id="f-search" class="search-input" placeholder="輸入商品名稱或編號…" autocomplete="off" oninput="onSearch()" onfocus="onSearch()" />
+          <div class="dropdown hidden" id="dropdown"></div>
+        </div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>售價（$）</label>
+        <div class="readonly-field" id="f-price-display">—</div>
+      </div>
+      <div class="form-group">
+        <label>全球SV</label>
+        <div class="readonly-field" id="f-sv-display">—</div>
+      </div>
+    </div>
+    <div class="form-row full">
+      <div class="form-group">
+        <label>數量</label>
+        <div class="qty-row">
+          <button class="qty-btn" onclick="changeQty(-1)">−</button>
+          <div class="qty-display" id="qty-display">1</div>
+          <button class="qty-btn" onclick="changeQty(1)">＋</button>
+        </div>
+      </div>
+    </div>
+    <button class="add-btn" onclick="addRecord()">＋ 新增記錄</button>
+  </div>
+</div>
+
+<div class="section" style="margin-top:8px;">
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('records')">購買明細</button>
+    <button class="tab-btn" onclick="switchTab('members')">成員統計</button>
+    <button class="tab-btn" onclick="switchTab('history')">歷史月份</button>
+  </div>
+  <div class="tab-content active" id="tab-records"><div class="records-list" id="records-list"></div></div>
+  <div class="tab-content" id="tab-members"><div class="member-summary" id="member-summary"></div></div>
+  <div class="tab-content" id="tab-history"><div class="history-list" id="history-list"></div></div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2>新增月份</h2>
+    <div class="form-group"><label style="font-size:13px;color:var(--muted);font-weight:500;">年月</label><input class="goal-input" type="month" id="m-month" /></div>
+    <div class="form-group"><label style="font-size:13px;color:var(--muted);font-weight:500;">本月 SV 目標</label><input class="goal-input" type="number" id="m-goal" placeholder="3200" inputmode="numeric" /></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="confirmAddMonth()">確認新增</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── 商品資料庫 ──
+const PRODUCTS = [
+  {code:"10011", name:"995生技營養品", sv:164, price:5980, spec:"180ml；24瓶/箱"},
+  {code:"0101002", name:"永生福朗", sv:48, price:1770, spec:"120粒/瓶"},
+  {code:"0101003", name:"康爾喜", sv:52, price:1890, spec:"90條/盒"},
+  {code:"60010", name:"葡眾360計劃", sv:320, price:11088, spec:"30包/盒"},
+  {code:"10040", name:"樟芝益", sv:164, price:5980, spec:"180ml；24瓶/箱"},
+  {code:"0102002", name:"百克斯", sv:40, price:1386, spec:"100粒/瓶"},
+  {code:"40210", name:"百克斯(純素)", sv:40, price:1386, spec:"90粒/瓶"},
+  {code:"0102004", name:"艾逸", sv:36, price:1344, spec:"100粒/瓶"},
+  {code:"0102005", name:"艾逸(純素)", sv:36, price:1344, spec:"90粒/瓶"},
+  {code:"0102006", name:"樂優", sv:60, price:2100, spec:"90條/盒"},
+  {code:"0102007", name:"寧康福", sv:92, price:3150, spec:"120粒/瓶"},
+  {code:"0102008", name:"樟芝菌絲體滴粒", sv:160, price:5500, spec:"約45粒；2瓶/盒"},
+  {code:"0103001", name:"康爾喜(N)", sv:52, price:1960, spec:"90條/盒"},
+  {code:"0103002", name:"康爾暢", sv:60, price:2050, spec:"30條/盒"},
+  {code:"0103003", name:"衛傑", sv:36, price:1260, spec:"100粒/瓶"},
+  {code:"40200", name:"衛傑(奶素)", sv:36, price:1260, spec:"90粒/瓶"},
+  {code:"40250", name:"紓衛菓", sv:20, price:700, spec:"15顆/袋"},
+  {code:"0104001", name:"活逸康", sv:172, price:5796, spec:"90條/盒"},
+  {code:"40240", name:"猴頭菇菌絲體膠囊", sv:104, price:3700, spec:"90粒/瓶"},
+  {code:"0104003", name:"貝力耐", sv:80, price:2800, spec:"120粒/瓶"},
+  {code:"0104004", name:"康爾動", sv:56, price:1950, spec:"30條/盒"},
+  {code:"0105001", name:"醋利佳", sv:64, price:2330, spec:"100粒/瓶"},
+  {code:"0105002", name:"青采嫩", sv:60, price:2180, spec:"100粒/瓶"},
+  {code:"50030", name:"靚妍飲", sv:60, price:2150, spec:"20ml；15包/盒"},
+  {code:"50050", name:"芯潤飲", sv:60, price:2150, spec:"20ml；15包/盒"},
+  {code:"50040", name:"欣悅康", sv:88, price:3100, spec:"30包/盒"},
+  {code:"0105006", name:"扶百生", sv:56, price:2005, spec:"100粒/瓶"},
+  {code:"0105007", name:"暢且利", sv:48, price:1764, spec:"100粒/瓶"},
+  {code:"0106001", name:"清明亮", sv:100, price:3500, spec:"120粒/瓶"},
+  {code:"0106002", name:"清明亮(純素)", sv:100, price:3500, spec:"115粒/瓶"},
+  {code:"40160", name:"小悅光飲", sv:40, price:1400, spec:"20ml；15包/盒"},
+  {code:"40050", name:"康貝寧", sv:52, price:1880, spec:"100粒/瓶"},
+  {code:"40150", name:"康悅兒", sv:48, price:1764, spec:"90條/盒"},
+  {code:"0108001", name:"貝納Q10", sv:96, price:3350, spec:"120粒/瓶"},
+  {code:"0108002", name:"禾玥", sv:40, price:1400, spec:"100粒/瓶"},
+  {code:"0108003", name:"迪康", sv:48, price:1764, spec:"30包/盒"},
+  {code:"0108004", name:"力盛", sv:48, price:1764, spec:"30包/盒"},
+  {code:"30010", name:"餐包", sv:36, price:1344, spec:"30包/盒"},
+  {code:"0109002", name:"原味餐包", sv:36, price:1344, spec:"30包/盒"},
+  {code:"30030", name:"銀燦餐包", sv:40, price:1480, spec:"30包/盒"},
+  {code:"P10030", name:"奇芮（犬）", sv:20, price:900, spec:"75條/盒"},
+  {code:"80040", name:"Hi Kiss+洗面乳", sv:20, price:700, spec:"130g；1支/盒"},
+  {code:"80030", name:"蘆露50g*3", sv:20, price:700, spec:"50g；3支/盒"},
+  {code:"80060", name:"蘆露180g", sv:24, price:840, spec:"180g；1支/盒"},
+  {code:"90020", name:"YaYa Mini", sv:40, price:1400, spec:"7g；6瓶/盒"},
+  {code:"80050", name:"蟬花護手霜", sv:24, price:840, spec:"30g；3支/盒"},
+  {code:"80070", name:"淨膚皂", sv:24, price:870, spec:"95g；3盒/組"},
+  {code:"0303001", name:"貝益潔牙膏", sv:20, price:700, spec:"140g；3盒/組"},
+  {code:"90030", name:"Hi spray", sv:16, price:570, spec:"10ml；3瓶/盒"},
+  {code:"0401001", name:"魅活保濕露", sv:44, price:1550, spec:"150ml；1瓶/盒"},
+  {code:"0401002", name:"魅活精萃", sv:44, price:1500, spec:"30ml；1瓶/盒"},
+  {code:"0401003", name:"魅活緊緻霜", sv:72, price:2500, spec:"50g；1瓶/盒"},
+];
+
+// ── State ──
+let appData = {};
+let currentMonth = '';
+let nextId = 1;
+let selectedProduct = null;
+let qty = 1;
+
+function init() {
+  load();
+  const today = new Date();
+  const ym = toYM(today);
+  if (!appData[ym]) { appData[ym] = { goal: 3200, records: [] }; save(); }
+  currentMonth = ym;
+  document.getElementById('f-date').value = today.toISOString().split('T')[0];
+  document.getElementById('m-month').value = ym;
+  renderMonthChips();
+  render();
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.search-wrap')) closeDropdown();
+  });
+}
+
+function toYM(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
+function save() { try { localStorage.setItem('uvaco_v3', JSON.stringify({ appData, nextId })); } catch(e){} }
+function load() { try { const r = localStorage.getItem('uvaco_v3'); if(r){ const p=JSON.parse(r); appData=p.appData||{}; nextId=p.nextId||1; } } catch(e){} }
+
+// ── Search ──
+function onSearch() {
+  const q = document.getElementById('f-search').value.trim().toLowerCase();
+  const dd = document.getElementById('dropdown');
+  if (!q) { dd.classList.add('hidden'); return; }
+  const results = PRODUCTS.filter(p =>
+    p.name.toLowerCase().includes(q) ||
+    p.code.toLowerCase().includes(q) ||
+    p.spec.toLowerCase().includes(q)
+  ).slice(0, 12);
+  if (!results.length) { dd.classList.add('hidden'); return; }
+  dd.innerHTML = results.map(p => `
+    <div class="dropdown-item" onclick="selectProduct('${p.code}')">
+      <div class="di-name">${p.name}</div>
+      <div class="di-info">${p.code} · $${p.price.toLocaleString()} · ${p.sv} SV · ${p.spec}</div>
+    </div>`).join('');
+  dd.classList.remove('hidden');
+}
+
+function selectProduct(code) {
+  selectedProduct = PRODUCTS.find(p => p.code === code);
+  if (!selectedProduct) return;
+  document.getElementById('f-search').value = selectedProduct.name;
+  document.getElementById('f-price-display').textContent = '$' + (selectedProduct.price * qty).toLocaleString();
+  document.getElementById('f-sv-display').textContent = (selectedProduct.sv * qty) + ' SV';
+  closeDropdown();
+}
+
+function closeDropdown() { document.getElementById('dropdown').classList.add('hidden'); }
+
+function changeQty(delta) {
+  qty = Math.max(1, qty + delta);
+  document.getElementById('qty-display').textContent = qty;
+  if (selectedProduct) {
+    document.getElementById('f-price-display').textContent = '$' + (selectedProduct.price * qty).toLocaleString();
+    document.getElementById('f-sv-display').textContent = (selectedProduct.sv * qty) + ' SV';
+  }
+}
+
+// ── Add record ──
+function addRecord() {
+  const name = document.getElementById('f-name').value.trim();
+  const date = document.getElementById('f-date').value;
+  if (!name || !date) { alert('請填寫成員姓名與日期'); return; }
+  if (!selectedProduct) { alert('請搜尋並選擇商品'); return; }
+  const ym = date.slice(0,7);
+  if (!appData[ym]) appData[ym] = { goal: 3200, records: [] };
+  appData[ym].records.push({
+    id: nextId++, name, date,
+    product: selectedProduct.name,
+    code: selectedProduct.code,
+    price: selectedProduct.price * qty,
+    sv: selectedProduct.sv * qty,
+    qty
+  });
+  save();
+  if (ym !== currentMonth) { currentMonth = ym; }
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-search').value = '';
+  document.getElementById('f-price-display').textContent = '—';
+  document.getElementById('f-sv-display').textContent = '—';
+  selectedProduct = null; qty = 1;
+  document.getElementById('qty-display').textContent = '1';
+  renderMonthChips();
+  render();
+}
+
+function deleteRecord(id) {
+  if (!confirm('確定要刪除這筆記錄？')) return;
+  appData[currentMonth].records = appData[currentMonth].records.filter(r => r.id !== id);
+  save(); render();
+}
+
+// ── Month ──
+function renderMonthChips() {
+  const row = document.getElementById('month-row');
+  const months = Object.keys(appData).sort();
+  row.innerHTML = months.map(ym => {
+    const [y,m] = ym.split('-');
+    return `<button class="month-chip ${ym===currentMonth?'active':''}" onclick="switchMonth('${ym}')">${y}年${parseInt(m)}月</button>`;
+  }).join('') + `<button class="add-month-btn" onclick="openModal()">＋</button>`;
+  setTimeout(() => {
+    const a = row.querySelector('.month-chip.active');
+    if (a) a.scrollIntoView({ inline:'center', behavior:'smooth' });
+  }, 50);
+}
+
+function switchMonth(ym) {
+  currentMonth = ym;
+  const [y,m] = ym.split('-');
+  const today = new Date();
+  const isCur = parseInt(y)===today.getFullYear() && parseInt(m)===today.getMonth()+1;
+  document.getElementById('f-date').value = isCur ? today.toISOString().split('T')[0] : `${y}-${m}-01`;
+  renderMonthChips(); render();
+}
+
+function openModal() { document.getElementById('m-goal').value='3200'; document.getElementById('modal').classList.add('open'); }
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+function confirmAddMonth() {
+  const ym = document.getElementById('m-month').value;
+  const goal = parseInt(document.getElementById('m-goal').value)||3200;
+  if (!ym) { alert('請選擇年月'); return; }
+  if (!appData[ym]) appData[ym] = { goal, records:[] };
+  else appData[ym].goal = goal;
+  save(); currentMonth=ym; closeModal(); renderMonthChips(); render();
+}
+
+// ── Tab ──
+function switchTab(tab) {
+  ['records','members','history'].forEach((t,i) => {
+    document.querySelectorAll('.tab-btn')[i].classList.toggle('active', t===tab);
+    document.getElementById('tab-'+t).classList.toggle('active', t===tab);
+  });
+  if (tab==='history') renderHistory();
+}
+
+// ── Render ──
+function getInitial(n) { return n?n.slice(0,1):'?'; }
+function fmtDate(d) { if(!d) return ''; const p=d.split('-'); return p.length===3?`${parseInt(p[1])}/${parseInt(p[2])}`:d; }
+
+function render() {
+  const month = appData[currentMonth]||{goal:3200,records:[]};
+  const records = month.records||[];
+  const goal = month.goal||3200;
+  const totalSV = records.reduce((s,r)=>s+r.sv,0);
+  const totalAmt = records.reduce((s,r)=>s+r.price,0);
+  const gap = Math.max(0, goal-totalSV);
+  const pct = Math.min(100, Math.round(totalSV/goal*100));
+
+  document.getElementById('sv-current').textContent = totalSV.toLocaleString();
+  document.getElementById('goal-display').textContent = goal.toLocaleString();
+  document.getElementById('pb-fill').style.width = pct+'%';
+  document.getElementById('pb-pct').textContent = pct+'% 達成';
+  document.getElementById('m-gap').textContent = gap.toLocaleString();
+  document.getElementById('m-gap').style.color = gap===0?'var(--green)':gap<goal*0.25?'var(--amber)':'var(--red)';
+  document.getElementById('m-amt').textContent = '$'+totalAmt.toLocaleString();
+  document.getElementById('m-cnt').textContent = records.length;
+
+  const rl = document.getElementById('records-list');
+  if (!records.length) {
+    rl.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div>這個月還沒有記錄</div>';
+  } else {
+    rl.innerHTML = [...records].sort((a,b)=>b.date.localeCompare(a.date)).map(r=>`
+      <div class="record-card">
+        <div class="record-avatar">${getInitial(r.name)}</div>
+        <div class="record-info">
+          <div class="record-name">${r.name}</div>
+          <div class="record-product">${r.product}${r.qty>1?' x'+r.qty:''}</div>
+          <div class="record-date">${fmtDate(r.date)}</div>
+        </div>
+        <div class="record-right">
+          <div class="record-sv">${r.sv} SV</div>
+          <div class="record-price">$${r.price.toLocaleString()}</div>
+        </div>
+        <button class="del-btn" onclick="deleteRecord(${r.id})">✕</button>
+      </div>`).join('');
+  }
+
+  const ms = document.getElementById('member-summary');
+  if (!records.length) {
+    ms.innerHTML = '<div class="empty-state"><div class="empty-icon">👥</div>尚無成員資料</div>';
+  } else {
+    const map={};
+    records.forEach(r=>{ if(!map[r.name]) map[r.name]={sv:0,amt:0,cnt:0}; map[r.name].sv+=r.sv; map[r.name].amt+=r.price; map[r.name].cnt++; });
+    ms.innerHTML = Object.entries(map).sort((a,b)=>b[1].sv-a[1].sv).map(([name,d])=>`
+      <div class="member-row">
+        <div class="av">${getInitial(name)}</div>
+        <div class="mn">${name}</div>
+        <div class="mc">${d.cnt}筆 · $${d.amt.toLocaleString()}</div>
+        <div class="msv">${d.sv} SV</div>
+      </div>`).join('');
+  }
+}
+
+function renderHistory() {
+  const hl = document.getElementById('history-list');
+  const months = Object.keys(appData).sort().reverse();
+  if (!months.length) { hl.innerHTML='<div class="empty-state"><div class="empty-icon">📅</div>尚無歷史資料</div>'; return; }
+  hl.innerHTML = months.map(ym=>{
+    const month=appData[ym]; const records=month.records||[]; const goal=month.goal||3200;
+    const totalSV=records.reduce((s,r)=>s+r.sv,0);
+    const totalAmt=records.reduce((s,r)=>s+r.price,0);
+    const pct=Math.min(100,Math.round(totalSV/goal*100));
+    const reached=totalSV>=goal;
+    const [y,m]=ym.split('-');
+    return `<div class="history-card" style="${ym===currentMonth?'border:1.5px solid var(--green);':''}">
+      <div class="h-month">${y}年${parseInt(m)}月 ${ym===currentMonth?'<span style="font-size:11px;color:var(--green);font-weight:500;margin-left:4px;">● 本月</span>':''}<span class="goal-badge ${reached?'ok':'ng'}">${reached?'達標':'未達標'}</span></div>
+      <div class="history-row"><span class="h-label">SV 積分</span><span class="h-val">${totalSV.toLocaleString()} / ${goal.toLocaleString()}</span></div>
+      <div class="history-row"><span class="h-label">達成率</span><span class="h-val" style="color:${reached?'var(--green)':'var(--red)'}">${pct}%</span></div>
+      <div class="history-row"><span class="h-label">總業績</span><span class="h-val">$${totalAmt.toLocaleString()}</span></div>
+      <div class="history-row"><span class="h-label">記錄筆數</span><span class="h-val">${records.length}筆</span></div>
+      <button onclick="switchMonth('${ym}');switchTab('records');" style="width:100%;margin-top:10px;padding:9px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);color:var(--muted);font-size:13px;cursor:pointer;">查看明細 →</button>
+    </div>`;
+  }).join('');
+}
+
+init();
+</script>
+</body>
+</html>
